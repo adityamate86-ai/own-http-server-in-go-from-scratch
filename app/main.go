@@ -15,17 +15,23 @@ func main() {
 		fmt.Println("Failed to bind to port 4221")
 		os.Exit(1)
 	}
-	defer l.Close()
-
-	for {
+	for i := 0; i < 2; i++ {
 		conn, err := l.Accept()
 		if err != nil {
 			fmt.Println("Error accepting connection: ", err.Error())
-			continue
+			os.Exit(1)
 		}
-		go func() {
-			defer conn.Close()
-			_, _ = conn.Write([]byte("HTTP/1.1 200 OK\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"))
-		}()
+		defer conn.Close()
+		req := make([]byte, 1024)
+		_, err = conn.Read(req)
+		if err != nil {
+			fmt.Println("Unable to read request", err)
+			os.Exit(1)
+		}
+		if req[4] == '/' && req[5] == ' ' {
+			conn.Write([]byte("HTTP/1.1 200 OK\r\n\r\n"))
+		} else {
+			conn.Write([]byte("HTTP/1.1 404 Not Found\r\n\r\n"))
+		}
 	}
 }

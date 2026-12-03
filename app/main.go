@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"net"
 	"os"
+	"strconv"
 	"strings"
 )
 
@@ -42,7 +43,15 @@ func handleConnection(conn net.Conn) {
 		return
 	}
 
-	if fields[1] == "/" {
+	path := fields[1]
+	if strings.HasPrefix(path, "/echo/") {
+		echoed := strings.TrimPrefix(path, "/echo/")
+		response := "HTTP/1.1 200 OK\r\n" +
+			"Content-Type: text/plain\r\n" +
+			"Content-Length: " + strconv.Itoa(len(echoed)) + "\r\n\r\n" +
+			echoed
+		_, _ = conn.Write([]byte(response))
+	} else if path == "/" {
 		_, _ = conn.Write([]byte("HTTP/1.1 200 OK\r\nContent-Length: 0\r\n\r\n"))
 	} else {
 		_, _ = conn.Write([]byte("HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\n\r\n"))

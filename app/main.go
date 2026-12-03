@@ -4,34 +4,47 @@ import (
 	"fmt"
 	"net"
 	"os"
+	"strings"
 )
 
 func main() {
-	// You can use print statements as follows for debugging, they'll be visible when running tests.
-	fmt.Println("Logs from your program will appear here!")
-
-	l, err := net.Listen("tcp", "0.0.0.0:4221")
+	listener, err := net.Listen("tcp", "0.0.0.0:4221")
 	if err != nil {
-		fmt.Println("Failed to bind to port 4221")
+		fmt.Println("Failed to bind to port 4221:", err)
 		os.Exit(1)
 	}
-	for i := 0; i < 2; i++ {
-		conn, err := l.Accept()
+	defer listener.Close()
+
+	for {
+		conn, err := listener.Accept()
 		if err != nil {
-			fmt.Println("Error accepting connection: ", err.Error())
-			os.Exit(1)
+			fmt.Println("Error accepting connection:", err)
+			continue
 		}
-		defer conn.Close()
-		req := make([]byte, 1024)
-		_, err = conn.Read(req)
-		if err != nil {
-			fmt.Println("Unable to read request", err)
-			os.Exit(1)
-		}
-		if req[4] == '/' && req[5] == ' ' {
-			conn.Write([]byte("HTTP/1.1 200 OK\r\n\r\n"))
-		} else {
-			conn.Write([]byte("HTTP/1.1 404 Not Found\r\n\r\n"))
-		}
+
+		go handleConnection(conn)
+	}
+}
+
+func handleConnection(conn net.Conn) {
+	defer conn.Close()
+
+	buffer := make([]byte, 4096)
+	n, err := conn.Read(buffer)
+	if err != nil {
+		return
+	}
+
+	requestLine := strings.SplitN(string(buffer[:n]), "\r\n", 2)[0]
+	fields := strings.Fields(requestLine)
+	if len(fields) < 2 {
+		_, _ = conn.Write([]byte("HTTP/1.1 400 Bad Request\r\nContent-Length: 0\r\n\r\n"))
+		return
+	}
+
+	if fields[1] == "/" {
+		_, _ = conn.Write([]byte("HTTP/1.1 200 OK\r\nContent-Length: 0\r\n\r\n"))
+	} else {
+		_, _ = conn.Write([]byte("HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\n\r\n"))
 	}
 }
